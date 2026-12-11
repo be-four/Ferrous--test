@@ -146,7 +146,7 @@ class FerrousViewModel : ViewModel() {
         viewModelScope.launch {
             currentTrack.value?.let { prev ->
                 if (lastTrackedId == prev.videoId) {
-                    PythonEngine.recordListen(prev, prev.durationSec, maxListenedSec, isReplay)
+                    PythonEngine.recordListen(prev, maxListenedSec, isReplay)
                 }
                 if (pushHistory && prev.videoId != track.videoId) {
                     historyStack.addLast(prev)
