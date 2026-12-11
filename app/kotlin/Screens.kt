@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,12 @@ fun FerrousMainShell(vm: FerrousViewModel) {
                         onClick = { showPlayer = true }
                     )
                 }
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                        .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     val items = listOf(
                         NavTab.HOME to Icons.Rounded.Home,
                         NavTab.SEARCH to Icons.Rounded.Search,
@@ -73,16 +79,30 @@ fun FerrousMainShell(vm: FerrousViewModel) {
                         NavTab.LIBRARY to Icons.Rounded.LibraryMusic,
                         NavTab.SETTINGS to Icons.Rounded.Settings
                     )
-                    items.forEach { (t, icon) ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = {
-                                vm.browseState.value = null
-                                tab = t
-                            },
-                            icon = { Icon(icon, contentDescription = t.label) },
-                            label = { Text(t.label, fontSize = 10.sp) }
-                        )
+                    items.forEach { (destination, icon) ->
+                        val selected = tab == destination
+                        Column(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    vm.browseState.value = null
+                                    tab = destination
+                                }.padding(vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.width(58.dp).height(30.dp).clip(CircleShape)
+                                    .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(icon, contentDescription = destination.label,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted,
+                                    modifier = Modifier.size(22.dp))
+                            }
+                            Text(destination.label, fontSize = 10.sp,
+                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                color = if (selected) FerrousColors.TextPrimary else FerrousColors.TextMuted)
+                        }
                     }
                 }
             }
@@ -204,77 +224,51 @@ fun HomeScreen(vm: FerrousViewModel) {
             in 5..11 -> "Good morning"
             in 12..16 -> "Good afternoon"
             in 17..21 -> "Good evening"
-            else -> "Late night"
+            else -> "Good night"
         }
     }
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        modifier = Modifier.fillMaxSize().background(FerrousColors.AmoledBg),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AsyncImage(
-                        model = "file:///android_asset/fe_logo.jpg",
-                        contentDescription = "Ferrous",
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(greeting, style = MaterialTheme.typography.headlineMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(model = "file:///android_asset/fe_logo.jpg", contentDescription = "Ferrous",
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(greeting, color = FerrousColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("Your sound, your space.", style = MaterialTheme.typography.headlineMedium)
                 }
                 IconButton(onClick = { vm.refreshHome() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh")
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh home", tint = FerrousColors.TextPrimary)
                 }
             }
         }
-
         val f = feed
         if (f == null) {
-            item {
-                Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
-            }
+            item { Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            } }
             return@LazyColumn
         }
-
-        if (f.madeForYou.isNotEmpty()) {
+        val quickPicks = (f.recentlyPlayed + f.madeForYou).distinctBy { it.videoId }.take(6)
+        if (quickPicks.isNotEmpty()) {
             item {
-                Text("Made For You", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(10.dp))
-                val quick = f.madeForYou.take(6).chunked(2)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    quick.forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HomeSectionHeading("Jump back in", "Your recent favourites")
+                    quickPicks.chunked(2).forEach { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { t ->
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-                                            )
-                                        )
-                                        .border(1.dp, FerrousColors.BorderSubtle, RoundedCornerShape(12.dp))
-                                        .clickable { vm.playTrack(t) },
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AsyncImage(
-                                        model = t.coverUrl,
-                                        contentDescription = t.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(52.dp)
-                                    )
-                                    Text(
-                                        t.title,
-                                        fontSize = 12.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp)
-                                    )
+                                Row(Modifier.weight(1f).height(68.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFF202024)).clickable { vm.playTrack(t) },
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    AsyncImage(model = t.coverUrl, contentDescription = t.title,
+                                        contentScale = ContentScale.Crop, modifier = Modifier.size(68.dp))
+                                    Text(t.title, modifier = Modifier.weight(1f).padding(horizontal = 9.dp),
+                                        color = FerrousColors.TextPrimary, style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -283,55 +277,91 @@ fun HomeScreen(vm: FerrousViewModel) {
                 }
             }
         }
-
+        if (f.madeForYou.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    HomeSectionHeading("Made for your moments", "Personalised picks, ready to play")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        items(f.madeForYou.take(16)) { t ->
+                            Column(Modifier.width(156.dp).clickable { vm.playTrack(t) }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                AsyncImage(model = t.coverUrl, contentDescription = t.title, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
+                                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = FerrousColors.TextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (f.charts.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    HomeSectionHeading("Popular right now", "Songs making their way around")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        items(f.charts.take(20)) { t ->
+                            Column(Modifier.width(156.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Box(Modifier.fillMaxWidth()) {
+                                    AsyncImage(model = t.coverUrl, contentDescription = t.title, contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).clickable { vm.playTrack(t) })
+                                    IconButton(onClick = { vm.downloadOffline(t) },
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(34.dp)
+                                            .clip(CircleShape).background(Color.Black.copy(alpha = 0.72f))) {
+                                        Icon(Icons.Rounded.Download, contentDescription = "Download track",
+                                            tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = FerrousColors.TextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (f.recentlyPlayed.isNotEmpty()) {
             item {
-                Text("Recently Played", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(f.recentlyPlayed) { t ->
-                        Column(modifier = Modifier.width(132.dp).clickable { vm.playTrack(t) }) {
-                            AsyncImage(
-                                model = t.coverUrl,
-                                contentDescription = t.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(132.dp).clip(RoundedCornerShape(12.dp))
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.artist, color = FerrousColors.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    HomeSectionHeading("Recently played", "Back to what you love")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        items(f.recentlyPlayed.take(20)) { t ->
+                            Column(Modifier.width(142.dp).clickable { vm.playTrack(t) }, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                AsyncImage(model = t.coverUrl, contentDescription = t.title, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
+                                Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = FerrousColors.TextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
         }
-
         if (f.trendingArtists.isNotEmpty()) {
             item {
-                Text("Trending Artists", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(f.trendingArtists) { a ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.width(110.dp).clickable { vm.openBrowse(a.browseId) }
-                        ) {
-                            AsyncImage(
-                                model = a.coverUrl,
-                                contentDescription = a.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(104.dp).clip(CircleShape)
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Text(a.title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    HomeSectionHeading("Artists to explore", "Find your next favourite")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        items(f.trendingArtists) { artist ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(104.dp).clickable { vm.openBrowse(artist.browseId) },
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AsyncImage(model = artist.coverUrl, contentDescription = artist.title, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(96.dp).clip(CircleShape).border(1.dp, FerrousColors.Border, CircleShape))
+                                Text(artist.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        item { Text("Top Charts", style = MaterialTheme.typography.headlineMedium) }
-        items(f.charts) { t -> TrackRow(track = t, vm = vm) }
+@Composable
+private fun HomeSectionHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = FerrousColors.TextPrimary)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FerrousColors.TextMuted)
     }
 }
 

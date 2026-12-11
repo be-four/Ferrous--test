@@ -42,7 +42,7 @@ android {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
             java.setSrcDirs(listOf("kotlin"))
-            res.setSrcDirs(emptyList<String>())
+            res.setSrcDirs(listOf("res"))
             assets.setSrcDirs(listOf("../assets"))
         }
     }
@@ -71,7 +71,7 @@ chaquopy {
             install("requests")
             install("ytmusicapi")
             install("spotifyscraper")
-            install("pytubefix==8.12.0")
+            install("yt-dlp")
         }
     }
 }

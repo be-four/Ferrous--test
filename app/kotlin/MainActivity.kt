@@ -87,6 +87,7 @@ class FerrousViewModel : ViewModel() {
     val splashDone = MutableStateFlow(false)
 
     private var controller: MediaController? = null
+    private var pendingTrack: Track? = null
     private var lastTrackedId: String? = null
     private var maxListenedSec: Int = 0
     private val historyStack = ArrayDeque<Track>()
@@ -109,7 +110,20 @@ class FerrousViewModel : ViewModel() {
                     }
                 }
             }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                isPlaying.value = false
+                isBuffering.value = false
+                streamInfo.value = streamInfo.value?.copy(
+                    ok = false,
+                    error = error.message ?: "Audio playback failed"
+                )
+            }
         })
+        pendingTrack?.let { queued ->
+            pendingTrack = null
+            playTrack(queued, pushHistory = false)
+        }
         viewModelScope.launch {
             while (true) {
                 val p = controller?.currentPosition ?: 0L
@@ -144,9 +158,18 @@ class FerrousViewModel : ViewModel() {
 
     fun playTrack(track: Track, isReplay: Boolean = false, pushHistory: Boolean = true) {
         viewModelScope.launch {
+            // A song can be tapped before the asynchronous MediaController connection completes.
+            // Keep the latest request and start it as soon as the service controller is attached.
+            if (controller == null) {
+                pendingTrack = track
+                currentTrack.value = track
+                isBuffering.value = true
+                return@launch
+            }
+
             currentTrack.value?.let { prev ->
                 if (lastTrackedId == prev.videoId) {
-                    PythonEngine.recordListen(prev, prev.durationSec, maxListenedSec, isReplay)
+                    PythonEngine.recordListen(prev, maxListenedSec, isReplay)
                 }
                 if (pushHistory && prev.videoId != track.videoId) {
                     historyStack.addLast(prev)
@@ -162,9 +185,14 @@ class FerrousViewModel : ViewModel() {
                 launch { extractAccent(track.coverUrl) }
             }
 
-            val info = PythonEngine.resolveStream(track.videoId, settings.value.maxHighQuality)
+            val info = try {
+                PythonEngine.resolveStream(track.videoId, settings.value.maxHighQuality)
+            } catch (error: Exception) {
+                StreamInfo(ok = false, error = error.message ?: "Unable to resolve audio stream")
+            }
             streamInfo.value = info
-            if (info.ok && info.url.isNotBlank()) {
+            val activeController = controller
+            if (info.ok && info.url.isNotBlank() && activeController != null) {
                 val item = MediaItem.Builder()
                     .setUri(info.url)
                     .setMediaMetadata(
@@ -175,7 +203,7 @@ class FerrousViewModel : ViewModel() {
                             .build()
                     )
                     .build()
-                controller?.apply {
+                activeController.apply {
                     setMediaItem(item)
                     playbackParameters = PlaybackParameters(playbackSpeed.value)
                     prepare()
@@ -183,6 +211,7 @@ class FerrousViewModel : ViewModel() {
                 }
             } else {
                 isBuffering.value = false
+                if (info.ok && activeController == null) pendingTrack = track
             }
 
             launch {
@@ -314,9 +343,12 @@ class FerrousViewModel : ViewModel() {
         if (track.videoId in downloadingIds.value) return
         viewModelScope.launch {
             downloadingIds.value = downloadingIds.value + track.videoId
-            PythonEngine.downloadOffline(track)
-            downloadingIds.value = downloadingIds.value - track.videoId
-            library.value = PythonEngine.getLibraryData()
+            try {
+                PythonEngine.downloadOffline(track)
+                library.value = PythonEngine.getLibraryData()
+            } finally {
+                downloadingIds.value = downloadingIds.value - track.videoId
+            }
         }
     }
 
@@ -325,8 +357,11 @@ class FerrousViewModel : ViewModel() {
             tracks.forEach { t ->
                 if (!t.isOffline) {
                     downloadingIds.value = downloadingIds.value + t.videoId
-                    PythonEngine.downloadOffline(t)
-                    downloadingIds.value = downloadingIds.value - t.videoId
+                    try {
+                        PythonEngine.downloadOffline(t)
+                    } finally {
+                        downloadingIds.value = downloadingIds.value - t.videoId
+                    }
                 }
             }
             library.value = PythonEngine.getLibraryData()

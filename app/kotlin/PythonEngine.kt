@@ -222,7 +222,7 @@ object PythonEngine {
             ok = o.optBoolean("ok", false),
             codec = o.optString("codec"),
             bitrateKbps = o.optInt("bitrate_kbps", 0),
-            isOffline = true,
+            isOffline = o.optBoolean("ok", false),
             error = o.optString("error")
         )
     }
