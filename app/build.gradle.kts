@@ -42,7 +42,7 @@ android {
         getByName("main") {
             manifest.srcFile("AndroidManifest.xml")
             java.setSrcDirs(listOf("kotlin"))
-            res.setSrcDirs(emptyList<String>())
+            res.setSrcDirs(listOf("res"))
             assets.setSrcDirs(listOf("../assets"))
         }
     }
