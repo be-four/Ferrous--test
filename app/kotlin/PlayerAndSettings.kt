@@ -627,7 +627,7 @@ fun SettingsScreen(vm: FerrousViewModel) {
                         }
                         HorizontalDivider(color = FerrousColors.Border)
                         Text("Developer: Sujal Wagholikar", style = MaterialTheme.typography.titleMedium)
-                        Text("Built with Kotlin, Jetpack Compose (120Hz), Media3, and Chaquopy Python (SpotifyScraper + YTMusicAPI + PyTubeFix).", fontSize = 13.sp, color = FerrousColors.TextMuted)
+                        Text("Built with Kotlin, Jetpack Compose (120Hz), Media3, and Chaquopy Python (SpotifyScraper + YTMusicAPI + yt-dlp (audio only)).", fontSize = 13.sp, color = FerrousColors.TextMuted)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/sujalwagholikar")))
