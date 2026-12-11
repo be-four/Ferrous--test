@@ -7,6 +7,11 @@ on:
     branches: [ "main", "master" ]
   workflow_dispatch:
 
+# Keep only the newest build for this PR/ref. Every newer commit supersedes older APK builds.
+concurrency:
+  group: ferrous-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
