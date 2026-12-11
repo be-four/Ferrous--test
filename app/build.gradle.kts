@@ -71,7 +71,7 @@ chaquopy {
             install("requests")
             install("ytmusicapi")
             install("spotifyscraper")
-            install("pytubefix==8.12.0")
+            install("yt-dlp")
         }
     }
 }
