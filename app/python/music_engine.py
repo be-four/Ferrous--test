@@ -3,7 +3,7 @@ import os
 import re
 import httpx
 from ytmusicapi import YTMusic
-from pytubefix import YouTube
+from yt_dlp import YoutubeDL
 from recommender import TasteRecommender
 
 try:
@@ -270,22 +270,62 @@ def get_mood_playlists(params: str) -> str:
     return json.dumps({"playlists": items})
 
 
+def _yt_dlp_options(max_high_quality: bool, download: bool = False, dest_dir: str = "") -> dict:
+    options = {
+        "format": "bestaudio/best" if max_high_quality else "worstaudio/worst",
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "cachedir": False,
+        "socket_timeout": 20,
+        "retries": 3,
+        "fragment_retries": 3,
+        "extractor_retries": 2,
+        "skip_download": not download,
+    }
+    if download:
+        options["outtmpl"] = os.path.join(dest_dir, "%(id)s.%(ext)s")
+        options["continuedl"] = True
+        options["overwrites"] = False
+    return options
+
+
+def _audio_format_details(info: dict) -> dict:
+    # yt-dlp returns the selected audio format when format=bestaudio/best.
+    selected = info
+    requested = info.get("requested_formats") or info.get("requested_downloads") or []
+    if requested:
+        audio_only = [item for item in requested if item.get("acodec") not in (None, "none")]
+        if audio_only:
+            selected = audio_only[0]
+    codec = str(selected.get("acodec") or info.get("acodec") or "").lower()
+    codec_label = "OPUS" if "opus" in codec else ("AAC" if "mp4a" in codec or "aac" in codec else (codec.upper() or "UNKNOWN"))
+    bitrate = selected.get("abr") or info.get("abr") or selected.get("tbr") or info.get("tbr") or 0
+    try:
+        bitrate = int(float(bitrate))
+    except (TypeError, ValueError):
+        bitrate = 0
+    return {
+        "url": selected.get("url") or info.get("url") or "",
+        "codec": codec_label,
+        "bitrate_kbps": bitrate,
+        "ext": selected.get("ext") or info.get("ext") or "m4a",
+    }
+
+
 def _resolve_stream_obj(video_id: str, max_high_quality: bool):
-    last_err = "No stream found"
-    for client_name in ("ANDROID_VR", "IOS", "ANDROID_MUSIC"):
-        try:
-            yt = YouTube(f"https://music.youtube.com/watch?v={video_id}", client=client_name)
-            audio_streams = yt.streams.filter(only_audio=True)
-            sorted_streams = sorted(
-                audio_streams,
-                key=lambda s: int(str(s.abr or "0kbps").replace("kbps", "").strip() or 0),
-                reverse=max_high_quality,
-            )
-            if sorted_streams and sorted_streams[0].url:
-                return sorted_streams[0], None
-        except Exception as e:
-            last_err = str(e)
-    return None, last_err
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    try:
+        with YoutubeDL(_yt_dlp_options(max_high_quality)) as ydl:
+            info = ydl.extract_info(url, download=False)
+        if not info or info.get("_type") == "playlist":
+            return None, "yt-dlp did not return a single audio stream"
+        details = _audio_format_details(info)
+        if not details["url"]:
+            return None, "yt-dlp found no playable audio format"
+        return details, None
+    except Exception as e:
+        return None, str(e)
 
 
 def resolve_stream(video_id: str, max_high_quality: bool = True) -> str:
@@ -296,37 +336,43 @@ def resolve_stream(video_id: str, max_high_quality: bool = True) -> str:
 
     chosen, err = _resolve_stream_obj(video_id, max_high_quality)
     if chosen:
-        raw_codec = str(getattr(chosen, "audio_codec", "") or getattr(chosen, "mime_type", "audio/mp4")).lower()
-        codec_label = "OPUS" if "opus" in raw_codec else ("AAC" if "mp4a" in raw_codec or "aac" in raw_codec else raw_codec.upper())
-        abr_num = int(str(chosen.abr or "128kbps").replace("kbps", "").strip() or 128)
-        return json.dumps({"ok": True, "url": chosen.url, "codec": codec_label, "bitrate_kbps": abr_num, "is_offline": False})
-    return json.dumps({"ok": False, "error": err or "No stream found"})
+        return json.dumps({
+            "ok": True,
+            "url": chosen["url"],
+            "codec": chosen["codec"],
+            "bitrate_kbps": chosen["bitrate_kbps"],
+            "is_offline": False,
+        })
+    return json.dumps({"ok": False, "error": err or "No audio stream found"})
 
 
 def download_track_offline(video_id: str, title: str, artist: str, cover_url: str, duration_sec: int, dest_dir: str) -> str:
     try:
         os.makedirs(dest_dir, exist_ok=True)
-        chosen, err = _resolve_stream_obj(video_id, True)
-        if not chosen:
-            return json.dumps({"ok": False, "error": err or "No audio stream"})
-        raw_codec = str(getattr(chosen, "audio_codec", "") or "mp4a").lower()
-        codec_label = "OPUS" if "opus" in raw_codec else "AAC"
-        ext = "webm" if codec_label == "OPUS" else "m4a"
-        abr_num = int(str(chosen.abr or "128kbps").replace("kbps", "").strip() or 128)
-        out_path = os.path.join(dest_dir, f"{video_id}.{ext}")
-
-        with httpx.stream("GET", chosen.url, follow_redirects=True, timeout=60.0) as r:
-            r.raise_for_status()
-            with open(out_path, "wb") as f:
-                for chunk in r.iter_bytes(chunk_size=65536):
-                    f.write(chunk)
-
+        url = f"https://www.youtube.com/watch?v={video_id}"
+        with YoutubeDL(_yt_dlp_options(True, download=True, dest_dir=dest_dir)) as ydl:
+            info = ydl.extract_info(url, download=True)
+            details = _audio_format_details(info or {})
+            candidates = []
+            for item in (info or {}).get("requested_downloads") or []:
+                candidates.extend([item.get("filepath"), item.get("_filename")])
+            candidates.extend([(info or {}).get("_filename"), ydl.prepare_filename(info or {})])
+        out_path = next((p for p in candidates if p and os.path.isfile(p) and os.path.getsize(p) > 0), None)
+        if not out_path:
+            return json.dumps({"ok": False, "error": "yt-dlp finished without producing an audio file"})
         if _recommender:
-            _recommender.save_offline_track(video_id, title, artist, cover_url, out_path, codec_label, abr_num, duration_sec)
-        return json.dumps({"ok": True, "file_path": out_path, "codec": codec_label, "bitrate_kbps": abr_num})
+            _recommender.save_offline_track(
+                video_id, title, artist, cover_url, out_path,
+                details["codec"], details["bitrate_kbps"], duration_sec
+            )
+        return json.dumps({
+            "ok": True,
+            "file_path": out_path,
+            "codec": details["codec"],
+            "bitrate_kbps": details["bitrate_kbps"],
+        })
     except Exception as e:
         return json.dumps({"ok": False, "error": str(e)})
-
 
 def get_play_next_queue(current_video_id: str, cooldown_count: int = 25) -> str:
     candidates = []
