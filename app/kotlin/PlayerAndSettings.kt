@@ -132,134 +132,91 @@ fun FullPlayerSheet(vm: FerrousViewModel, onDismiss: () -> Unit) {
 
             when (subView) {
                 0 -> {
-                    val artScale by animateFloatAsState(
-                        targetValue = if (isPlaying) 1.0f else 0.94f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-                        label = "artScale"
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f)
-                            .graphicsLayer(scaleX = artScale, scaleY = artScale)
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(1.dp, FerrousColors.Border, RoundedCornerShape(24.dp))
-                    ) {
-                        AsyncImage(
-                            model = t.coverUrl,
-                            contentDescription = t.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(t.title, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.artist, color = FerrousColors.TextMuted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(onClick = { showAddPlaylist = true }) {
-                            Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add to Playlist")
-                        }
-                        IconButton(onClick = { vm.toggleLike(t) }) {
-                            Icon(
-                                if (t.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = "Like",
-                                tint = if (t.liked) MaterialTheme.colorScheme.primary else FerrousColors.TextPrimary
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    val sliderMax = dur.coerceAtLeast(1L).toFloat()
-                    Slider(
-                        value = pos.toFloat().coerceIn(0f, sliderMax),
-                        onValueChange = { vm.seekTo(it.toLong()) },
-                        valueRange = 0f..sliderMax,
-                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = MaterialTheme.colorScheme.primary)
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(fmtTime(pos), fontSize = 11.sp, color = FerrousColors.TextMuted)
-                        Text(fmtTime(dur), fontSize = 11.sp, color = FerrousColors.TextMuted)
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { vm.toggleShuffle() }) {
-                            Icon(
-                                Icons.Rounded.Shuffle,
-                                contentDescription = "Shuffle",
-                                tint = if (shuffle) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted
-                            )
-                        }
-                        IconButton(onClick = { vm.playPreviousTrack() }) {
-                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(32.dp))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { vm.togglePlayPause() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = "Play/Pause",
-                                tint = Color.White,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                        IconButton(onClick = { vm.playNextTrack() }) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = "Next", modifier = Modifier.size(32.dp))
-                        }
-                        IconButton(onClick = { vm.cycleRepeat() }) {
-                            Icon(
-                                if (repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                contentDescription = "Repeat",
-                                tint = if (repeat != RepeatMode.OFF) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-                    // Utility strip: Speed, Sleep Timer, Replay, Share
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { vm.cycleSpeed() }) {
-                            Text("${speed}x", fontSize = 12.sp, color = FerrousColors.TextMuted)
-                        }
-                        TextButton(onClick = { vm.cycleSleepTimer() }) {
-                            Text(
-                                if (sleepMin > 0) "Sleep ${sleepMin}m" else "Sleep Off",
-                                fontSize = 12.sp,
-                                color = if (sleepMin > 0) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted
-                            )
-                        }
-                        IconButton(onClick = { vm.replayCurrent() }) {
-                            Icon(Icons.Rounded.Replay, contentDescription = "Replay", tint = FerrousColors.TextMuted)
-                        }
-                        IconButton(onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Listening to ${t.title} by ${t.artist} on Ferrous: https://music.youtube.com/watch?v=${t.videoId}")
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            val artSize = minOf(maxWidth, maxHeight * 0.92f)
+                            Box(Modifier.size(artSize).clip(RoundedCornerShape(26.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(1.dp, FerrousColors.Border, RoundedCornerShape(26.dp))) {
+                                AsyncImage(model = t.coverUrl, contentDescription = "Album artwork",
+                                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
-                            ctx.startActivity(Intent.createChooser(send, "Share Track"))
-                        }) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Share", tint = FerrousColors.TextMuted)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(t.title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(t.artist, color = FerrousColors.TextMuted, style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            IconButton(onClick = { showAddPlaylist = true }) {
+                                Icon(Icons.Rounded.PlaylistAdd, contentDescription = "Add to playlist", tint = FerrousColors.TextMuted)
+                            }
+                            IconButton(onClick = { vm.toggleLike(t) }) {
+                                Icon(if (t.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    contentDescription = "Like track",
+                                    tint = if (t.liked) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted)
+                            }
+                        }
+                        Slider(
+                            value = pos.toFloat().coerceIn(0f, dur.coerceAtLeast(1L).toFloat()),
+                            onValueChange = { vm.seekTo(it.toLong()) },
+                            valueRange = 0f..dur.coerceAtLeast(1L).toFloat(),
+                            colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = FerrousColors.Border)
+                        )
+                        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(fmtTime(pos), fontSize = 12.sp, color = FerrousColors.TextMuted)
+                            Text(fmtTime(dur), fontSize = 12.sp, color = FerrousColors.TextMuted)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceAround,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { vm.toggleShuffle() }, modifier = Modifier.size(46.dp)) {
+                                Icon(Icons.Rounded.Shuffle, contentDescription = "Shuffle",
+                                    tint = if (shuffle) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted,
+                                    modifier = Modifier.size(23.dp))
+                            }
+                            IconButton(onClick = { vm.playPreviousTrack() },
+                                modifier = Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
+                                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous track",
+                                    tint = FerrousColors.TextPrimary, modifier = Modifier.size(30.dp))
+                            }
+                            Box(Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                                .clickable { vm.togglePlayPause() }, contentAlignment = Alignment.Center) {
+                                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    tint = Color.White, modifier = Modifier.size(42.dp))
+                            }
+                            IconButton(onClick = { vm.playNextTrack() },
+                                modifier = Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
+                                Icon(Icons.Rounded.SkipNext, contentDescription = "Next track",
+                                    tint = FerrousColors.TextPrimary, modifier = Modifier.size(30.dp))
+                            }
+                            IconButton(onClick = { vm.cycleRepeat() }, modifier = Modifier.size(46.dp)) {
+                                Icon(if (repeat == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                    contentDescription = "Repeat",
+                                    tint = if (repeat != RepeatMode.OFF) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted,
+                                    modifier = Modifier.size(23.dp))
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { vm.cycleSpeed() }) { Text("\${speed}×", color = FerrousColors.TextMuted) }
+                            TextButton(onClick = { vm.cycleSleepTimer() }) {
+                                Text(if (sleepMin > 0) "Sleep \${sleepMin}m" else "Sleep timer",
+                                    color = if (sleepMin > 0) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted)
+                            }
+                            TextButton(onClick = { vm.replayCurrent() }) {
+                                Icon(Icons.Rounded.Replay, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Replay", color = FerrousColors.TextMuted)
+                            }
+                            IconButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Listening to \${t.title} by \${t.artist} on Ferrous: https://music.youtube.com/watch?v=\${t.videoId}")
+                                }
+                                ctx.startActivity(Intent.createChooser(send, "Share Track"))
+                            }) { Icon(Icons.Rounded.Share, contentDescription = "Share track", tint = FerrousColors.TextMuted) }
                         }
                     }
                 }
