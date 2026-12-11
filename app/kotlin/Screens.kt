@@ -66,7 +66,12 @@ fun FerrousMainShell(vm: FerrousViewModel) {
                         onClick = { showPlayer = true }
                     )
                 }
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                        .navigationBarsPadding().padding(horizontal = 8.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     val items = listOf(
                         NavTab.HOME to Icons.Rounded.Home,
                         NavTab.SEARCH to Icons.Rounded.Search,
@@ -74,16 +79,30 @@ fun FerrousMainShell(vm: FerrousViewModel) {
                         NavTab.LIBRARY to Icons.Rounded.LibraryMusic,
                         NavTab.SETTINGS to Icons.Rounded.Settings
                     )
-                    items.forEach { (t, icon) ->
-                        NavigationBarItem(
-                            selected = tab == t,
-                            onClick = {
-                                vm.browseState.value = null
-                                tab = t
-                            },
-                            icon = { Icon(icon, contentDescription = t.label) },
-                            label = { Text(t.label, fontSize = 10.sp) }
-                        )
+                    items.forEach { (destination, icon) ->
+                        val selected = tab == destination
+                        Column(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .clickable {
+                                    vm.browseState.value = null
+                                    tab = destination
+                                }.padding(vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.width(58.dp).height(30.dp).clip(CircleShape)
+                                    .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(icon, contentDescription = destination.label,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary else FerrousColors.TextMuted,
+                                    modifier = Modifier.size(22.dp))
+                            }
+                            Text(destination.label, fontSize = 10.sp,
+                                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                color = if (selected) FerrousColors.TextPrimary else FerrousColors.TextMuted)
+                        }
                     }
                 }
             }
