@@ -272,7 +272,7 @@ def get_mood_playlists(params: str) -> str:
 
 def _resolve_stream_obj(video_id: str, max_high_quality: bool):
     last_err = "No stream found"
-    for client_name in ("ANDROID_MUSIC", "ANDROID_VR", "IOS"):
+    for client_name in ("ANDROID_VR", "IOS", "ANDROID_MUSIC"):
         try:
             yt = YouTube(f"https://music.youtube.com/watch?v={video_id}", client=client_name)
             audio_streams = yt.streams.filter(only_audio=True)
