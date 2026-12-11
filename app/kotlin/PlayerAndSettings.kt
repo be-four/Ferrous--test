@@ -132,7 +132,7 @@ fun FullPlayerSheet(vm: FerrousViewModel, onDismiss: () -> Unit) {
 
             when (subView) {
                 0 -> {
-                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             val artSize = minOf(maxWidth, maxHeight * 0.92f)
                             Box(Modifier.size(artSize).clip(RoundedCornerShape(26.dp))
