@@ -1,3 +1,4 @@
+```text
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -71,7 +72,7 @@ chaquopy {
             install("requests")
             install("ytmusicapi")
             install("spotifyscraper")
-            install("--no-deps", "pytubefix")
+            install("pytubefix==10.7.1")
         }
     }
 }
@@ -99,3 +100,4 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
+```
