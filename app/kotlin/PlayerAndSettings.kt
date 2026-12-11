@@ -372,9 +372,9 @@ fun FullPlayerSheet(vm: FerrousViewModel, onDismiss: () -> Unit) {
 @Composable
 fun LiveAudioMeterBars(isPlaying: Boolean) {
     val inf = rememberInfiniteTransition(label = "meter")
-    val h1 by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "b1")
-    val h2 by inf.animateFloat(0.2f, 0.9f, infiniteRepeatable(tween(310), RepeatMode.Reverse), label = "b2")
-    val h3 by inf.animateFloat(0.4f, 1f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "b3")
+    val h1 by inf.animateFloat(0.3f, 1f, infiniteRepeatable(tween(420), androidx.compose.animation.core.RepeatMode.Reverse), label = "b1")
+    val h2 by inf.animateFloat(0.2f, 0.9f, infiniteRepeatable(tween(310), androidx.compose.animation.core.RepeatMode.Reverse), label = "b2")
+    val h3 by inf.animateFloat(0.4f, 1f, infiniteRepeatable(tween(520), androidx.compose.animation.core.RepeatMode.Reverse), label = "b3")
 
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.height(12.dp)) {
         listOf(if (isPlaying) h1 else 0.25f, if (isPlaying) h2 else 0.25f, if (isPlaying) h3 else 0.25f).forEach { frac ->
