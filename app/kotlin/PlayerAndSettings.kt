@@ -65,11 +65,7 @@ fun FullPlayerSheet(vm: FerrousViewModel, onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), MaterialTheme.colorScheme.background)
-                )
-            )
+.background(FerrousColors.AmoledBg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(20.dp)
