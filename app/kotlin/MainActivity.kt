@@ -314,9 +314,12 @@ class FerrousViewModel : ViewModel() {
         if (track.videoId in downloadingIds.value) return
         viewModelScope.launch {
             downloadingIds.value = downloadingIds.value + track.videoId
-            PythonEngine.downloadOffline(track)
-            downloadingIds.value = downloadingIds.value - track.videoId
-            library.value = PythonEngine.getLibraryData()
+            try {
+                PythonEngine.downloadOffline(track)
+                library.value = PythonEngine.getLibraryData()
+            } finally {
+                downloadingIds.value = downloadingIds.value - track.videoId
+            }
         }
     }
 
@@ -325,8 +328,11 @@ class FerrousViewModel : ViewModel() {
             tracks.forEach { t ->
                 if (!t.isOffline) {
                     downloadingIds.value = downloadingIds.value + t.videoId
-                    PythonEngine.downloadOffline(t)
-                    downloadingIds.value = downloadingIds.value - t.videoId
+                    try {
+                        PythonEngine.downloadOffline(t)
+                    } finally {
+                        downloadingIds.value = downloadingIds.value - t.videoId
+                    }
                 }
             }
             library.value = PythonEngine.getLibraryData()
